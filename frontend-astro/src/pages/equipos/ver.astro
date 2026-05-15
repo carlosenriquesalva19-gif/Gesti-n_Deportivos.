@@ -1,0 +1,206 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import { MapPin, CalendarDays, Palette } from "@lucide/astro";
+---
+
+<Layout title="Equipo">
+  <main class="mx-auto max-w-3xl px-6 py-10">
+    <a
+      href="/equipos"
+      class="text-sm text-slate-500 hover:text-slate-700"
+    >← Volver a equipos</a>
+
+    <section
+      id="loading"
+      class="mt-8 rounded-2xl border border-slate-200 bg-white p-12 text-center text-sm text-slate-500"
+    >
+      Cargando…
+    </section>
+
+    <section
+      id="content"
+      hidden
+      class="mt-8 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
+    >
+      <div class="flex items-center gap-5 border-b border-slate-100 p-6">
+        <div
+          id="logo"
+          class="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-slate-100 text-xl font-semibold text-slate-500"
+        >
+        </div>
+        <div class="min-w-0">
+          <h1 id="name" class="truncate text-2xl font-semibold text-slate-900"></h1>
+          <p id="short" class="text-sm text-slate-500"></p>
+        </div>
+      </div>
+
+      <dl class="divide-y divide-slate-100 text-sm">
+        <div class="flex items-center justify-between px-6 py-4">
+          <dt class="flex items-center gap-2 text-slate-500">
+            <MapPin size={16} />
+            Ciudad
+          </dt>
+          <dd id="city" class="font-medium text-slate-900"></dd>
+        </div>
+        <div class="flex items-center justify-between px-6 py-4">
+          <dt class="flex items-center gap-2 text-slate-500">
+            <CalendarDays size={16} />
+            Fundación
+          </dt>
+          <dd id="founded" class="font-medium text-slate-900"></dd>
+        </div>
+        <div class="flex items-center justify-between px-6 py-4">
+          <dt class="flex items-center gap-2 text-slate-500">
+            <Palette size={16} />
+            Color principal
+          </dt>
+          <dd id="color" class="flex items-center gap-2 font-medium text-slate-900"></dd>
+        </div>
+      </dl>
+    </section>
+
+    <!-- Detailed Tabs -->
+    <div id="details" hidden class="mt-8 space-y-10">
+      <!-- Roster Section -->
+      <section>
+        <h2 class="mb-4 flex items-center gap-2 text-lg font-semibold text-slate-900">
+          Plantilla Actual
+        </h2>
+        <div id="roster-grid" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+           <div class="animate-pulse h-12 bg-slate-100 rounded-xl"></div>
+        </div>
+      </section>
+
+      <!-- Recent Matches Section -->
+      <section>
+        <h2 class="mb-4 flex items-center gap-2 text-lg font-semibold text-slate-900">
+          Últimos Resultados
+        </h2>
+        <div id="matches-list" class="space-y-3">
+           <div class="animate-pulse h-16 bg-slate-100 rounded-xl"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</Layout>
+
+<script>
+  import { api, ApiError, cloudinaryUrl } from "@/lib/api";
+
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get("id");
+
+  const loading = document.getElementById("loading") as HTMLElement;
+  const content = document.getElementById("content") as HTMLElement;
+  const details = document.getElementById("details") as HTMLElement;
+  const rosterGrid = document.getElementById("roster-grid") as HTMLElement;
+  const matchesList = document.getElementById("matches-list") as HTMLElement;
+
+  function setText(id: string, value: string) {
+    document.getElementById(id)!.textContent = value;
+  }
+
+  function renderMatch(m: any, currentTeamId: string) {
+    const row = document.createElement("a");
+    row.href = `/partidos/ver?id=${m.id}`;
+    row.className = "flex items-center justify-between rounded-xl border border-slate-100 bg-white p-4 transition hover:bg-slate-50";
+    
+    const isHome = m.homeTeamId === currentTeamId;
+    const opponent = isHome ? m.awayTeam?.name : m.homeTeam?.name;
+    const score = m.homeScore != null ? `${m.homeScore} - ${m.awayScore}` : "VS";
+    
+    row.innerHTML = `
+      <div class="flex flex-1 items-center gap-3">
+        <span class="text-xs font-bold ${isHome ? 'text-indigo-600' : 'text-slate-400'}">${isHome ? 'LOCAL' : 'VISITA'}</span>
+        <span class="text-sm font-medium text-slate-900">vs ${opponent ?? 'TBD'}</span>
+      </div>
+      <div class="text-center">
+        <span class="font-mono text-base font-bold text-slate-900">${score}</span>
+      </div>
+      <div class="flex flex-1 items-center justify-end gap-2 text-right">
+        <span class="text-[10px] text-slate-400 uppercase tracking-tighter">${m.tournament?.name}</span>
+      </div>
+    `;
+    return row;
+  }
+
+  if (!id) {
+    loading.textContent = "Falta el id del equipo";
+  } else {
+    try {
+      const [team, roster, matches] = await Promise.all([
+        api.getTeam(id),
+        api.getTeamLatestRoster(id),
+        api.getTeamMatches(id, 5)
+      ]);
+
+      setText("name", team.name);
+      setText("short", team.shortName ?? "");
+      setText("city", team.city ?? "—");
+      setText("founded", team.foundedYear ? String(team.foundedYear) : "—");
+
+      const logoBox = document.getElementById("logo")!;
+      const logo = cloudinaryUrl(team.logoUrl, "w_160,h_160,c_fill,q_auto,f_auto");
+      if (logo) {
+        const img = document.createElement("img");
+        img.src = logo;
+        img.alt = team.name;
+        img.className = "h-full w-full object-cover";
+        logoBox.replaceChildren(img);
+      } else {
+        logoBox.textContent = team.name
+          .split(/\s+/)
+          .slice(0, 2)
+          .map((p) => p[0]?.toUpperCase() ?? "")
+          .join("");
+      }
+
+      const colorBox = document.getElementById("color")!;
+      if (team.primaryColor) {
+        const swatch = document.createElement("span");
+        swatch.className = "h-4 w-4 rounded-full border border-slate-200";
+        swatch.style.backgroundColor = team.primaryColor;
+        const text = document.createElement("span");
+        text.textContent = team.primaryColor;
+        colorBox.replaceChildren(swatch, text);
+      } else {
+        colorBox.textContent = "—";
+      }
+
+      // Render Roster
+      if (roster.length > 0) {
+        rosterGrid.replaceChildren(...roster.map(r => {
+          const a = document.createElement("a");
+          a.href = `/jugadores/ver?id=${r.playerId}`;
+          a.className = "flex items-center gap-3 p-2 rounded-xl border border-slate-100 bg-white hover:bg-slate-50 transition";
+          a.innerHTML = `
+            <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 font-mono text-xs font-bold text-indigo-700">
+              ${r.shirtNumber}
+            </div>
+            <div class="min-w-0">
+              <p class="truncate text-sm font-medium text-slate-900">${r.player?.firstName} ${r.player?.lastName}</p>
+              <p class="text-[10px] text-slate-500 uppercase tracking-wide">${r.player?.position ?? ''}</p>
+            </div>
+          `;
+          return a;
+        }));
+      } else {
+        rosterGrid.textContent = "No hay plantilla registrada recientemente.";
+      }
+
+      // Render Matches
+      if (matches.length > 0) {
+        matchesList.replaceChildren(...matches.map(m => renderMatch(m, id)));
+      } else {
+        matchesList.textContent = "No hay partidos registrados.";
+      }
+
+      loading.hidden = true;
+      content.hidden = false;
+      details.hidden = false;
+    } catch (err) {
+      loading.textContent =
+        err instanceof ApiError ? err.messages.join(" · ") : "Error al cargar";
+    }
+  }
+</script>

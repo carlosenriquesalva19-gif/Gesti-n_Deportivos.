@@ -1,0 +1,224 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import { Trophy, Calendar, History, ArrowRight } from "@lucide/astro";
+---
+
+<Layout title="Dashboard Deportivo">
+  <!-- Hero Section with Background -->
+  <header class="relative overflow-hidden bg-slate-900 py-16 text-white">
+    <div class="absolute inset-0 bg-gradient-to-br from-indigo-600/20 to-transparent"></div>
+    <div class="relative mx-auto max-w-6xl px-6">
+      <h1 class="text-4xl font-extrabold tracking-tight sm:text-5xl">
+        Bienvenido a la <span class="text-indigo-400">Plataforma</span>
+      </h1>
+      <p class="mt-4 max-w-2xl text-lg text-slate-300">
+        Gestiona y sigue de cerca la pasión del fútbol. Torneos, equipos y estadísticas en un solo lugar.
+      </p>
+    </div>
+  </header>
+
+  <main class="mx-auto -mt-8 max-w-6xl px-6 pb-20">
+    <div class="grid grid-cols-1 gap-8 lg:grid-cols-3">
+      
+      <!-- Left Column: Tournaments & Results -->
+      <div class="space-y-12 lg:col-span-2">
+        
+        <!-- Active Tournaments -->
+        <section>
+          <div class="mb-6 flex items-center justify-between">
+            <h2 class="flex items-center gap-2 text-xl font-bold text-slate-900">
+              <Trophy class="text-amber-500" size={24} />
+              Torneos Activos
+            </h2>
+            <a href="/torneos" class="group inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:text-indigo-700">
+              Ver todos <ArrowRight size={14} class="transition-transform group-hover:translate-x-1" />
+            </a>
+          </div>
+          <div id="tournaments-grid" class="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <!-- Skeleton -->
+            <div class="animate-pulse rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <div class="h-4 w-2/3 rounded bg-slate-100"></div>
+              <div class="mt-4 h-3 w-1/2 rounded bg-slate-50"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Recent Results -->
+        <section>
+          <div class="mb-6 flex items-center gap-2">
+            <h2 class="flex items-center gap-2 text-xl font-bold text-slate-900">
+              <History class="text-indigo-500" size={24} />
+              Resultados Recientes
+            </h2>
+          </div>
+          <div id="results-list" class="space-y-4">
+             <!-- Skeleton -->
+             <div class="animate-pulse rounded-2xl border border-slate-100 bg-white p-6">
+               <div class="h-6 w-full rounded bg-slate-50"></div>
+             </div>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Upcoming Matches -->
+      <aside class="relative">
+        <div class="sticky top-8 space-y-6">
+          <div class="mb-6 flex items-center gap-2">
+            <h2 class="flex items-center gap-2 text-xl font-bold text-slate-900">
+              <Calendar class="text-emerald-500" size={24} />
+              Próximos Partidos
+            </h2>
+          </div>
+          <div id="upcoming-list" class="space-y-4">
+             <!-- Skeleton -->
+             <div class="animate-pulse rounded-2xl border border-slate-200 bg-white p-6">
+               <div class="h-4 w-full rounded bg-slate-50"></div>
+               <div class="mt-4 h-3 w-2/3 rounded bg-slate-50"></div>
+             </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </main>
+</Layout>
+
+<script>
+  import { api, cloudinaryUrl, type Tournament, type Match } from "@/lib/api";
+
+  const tGrid = document.getElementById("tournaments-grid")!;
+  const rList = document.getElementById("results-list")!;
+  const uList = document.getElementById("upcoming-list")!;
+
+  function fmtDate(val: string | null): string {
+    if (!val) return "";
+    return new Date(val).toLocaleDateString("es-PE", { day: '2-digit', month: 'short' });
+  }
+
+  function renderEmpty(text: string) {
+    const div = document.createElement("div");
+    div.className = "flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/50 p-10 text-center";
+    div.innerHTML = `
+      <p class="text-sm font-medium text-slate-500">${text}</p>
+    `;
+    return div;
+  }
+
+  function renderTournament(t: Tournament) {
+    const card = document.createElement("a");
+    card.href = `/torneos/ver?id=${t.id}`;
+    card.className = "group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-xl hover:border-indigo-200";
+    
+    const banner = cloudinaryUrl(t.bannerUrl, "w_600,h_300,c_fill,q_auto,f_auto");
+    if (banner) {
+      const bg = document.createElement("div");
+      bg.className = "absolute inset-0 opacity-5 grayscale transition group-hover:opacity-10 group-hover:grayscale-0";
+      bg.style.backgroundImage = `url(${banner})`;
+      bg.style.backgroundSize = "cover";
+      bg.style.backgroundPosition = "center";
+      card.appendChild(bg);
+    }
+
+    const content = document.createElement("div");
+    content.className = "relative z-10";
+    content.innerHTML = `
+      <span class="inline-flex rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-bold text-indigo-600 uppercase tracking-wider">
+        ${t.format}
+      </span>
+      <h3 class="mt-3 text-lg font-bold text-slate-900 group-hover:text-indigo-600 transition">${t.name}</h3>
+      <div class="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
+        <p class="text-xs font-medium text-slate-500">Temporada ${t.season}</p>
+        <div class="flex h-6 w-6 items-center justify-center rounded-full bg-slate-900 text-white transition group-hover:bg-indigo-600">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+        </div>
+      </div>
+    `;
+    card.appendChild(content);
+    return card;
+  }
+
+  function renderResult(m: Match) {
+    const row = document.createElement("a");
+    row.href = `/partidos/ver?id=${m.id}`;
+    row.className = "flex items-center justify-between rounded-2xl border border-slate-100 bg-white p-6 shadow-sm transition hover:shadow-md hover:border-indigo-100";
+    
+    row.innerHTML = `
+      <div class="flex flex-1 items-center justify-end gap-4 text-right">
+        <span class="hidden text-sm font-bold text-slate-900 sm:block">${m.homeTeam?.name ?? "Local"}</span>
+        <div class="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-slate-50 p-1 border border-slate-100">
+          ${m.homeTeam?.logoUrl ? `<img src="${cloudinaryUrl(m.homeTeam.logoUrl, 'w_96,h_96,c_fill')}" class="h-full w-full object-contain"/>` : '<div class="w-full h-full bg-slate-200 rounded"></div>'}
+        </div>
+      </div>
+      
+      <div class="mx-8 flex flex-col items-center">
+        <div class="flex items-center gap-3">
+          <span class="font-mono text-3xl font-black text-slate-900">${m.homeScore}</span>
+          <span class="text-slate-300">-</span>
+          <span class="font-mono text-3xl font-black text-slate-900">${m.awayScore}</span>
+        </div>
+        <span class="mt-1 text-[10px] font-bold uppercase tracking-widest text-slate-400">Finalizado</span>
+      </div>
+
+      <div class="flex flex-1 items-center gap-4">
+        <div class="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-slate-50 p-1 border border-slate-100">
+           ${m.awayTeam?.logoUrl ? `<img src="${cloudinaryUrl(m.awayTeam.logoUrl, 'w_96,h_96,c_fill')}" class="h-full w-full object-contain"/>` : '<div class="w-full h-full bg-slate-200 rounded"></div>'}
+        </div>
+        <span class="hidden text-sm font-bold text-slate-900 sm:block">${m.awayTeam?.name ?? "Visitante"}</span>
+      </div>
+    `;
+    return row;
+  }
+
+  function renderUpcoming(m: Match) {
+    const card = document.createElement("a");
+    card.href = `/partidos/ver?id=${m.id}`;
+    card.className = "group block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-indigo-300 hover:shadow-lg";
+    
+    const time = m.kickoff ? new Date(m.kickoff).toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' }) : 'Hora TBD';
+
+    card.innerHTML = `
+      <div class="flex items-center justify-between border-b border-slate-50 pb-3 mb-4">
+        <span class="text-[10px] font-black text-indigo-600 uppercase tracking-wider">${m.tournament?.name}</span>
+        <span class="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600">${fmtDate(m.kickoff)} · ${time}</span>
+      </div>
+      <div class="flex items-center justify-between">
+        <div class="flex flex-col items-center gap-2 min-w-0 flex-1">
+          <div class="h-12 w-12 shrink-0 rounded-xl bg-slate-50 p-1.5 border border-slate-100 overflow-hidden group-hover:scale-110 transition">
+            ${m.homeTeam?.logoUrl ? `<img src="${cloudinaryUrl(m.homeTeam.logoUrl, 'w_96,h_96')}" class="h-full w-full object-contain"/>` : ''}
+          </div>
+          <span class="truncate text-xs font-bold text-slate-900">${m.homeTeam?.name ?? "TBD"}</span>
+        </div>
+        
+        <div class="px-4 text-[10px] font-black text-slate-300 uppercase">VS</div>
+
+        <div class="flex flex-col items-center gap-2 min-w-0 flex-1">
+          <div class="h-12 w-12 shrink-0 rounded-xl bg-slate-50 p-1.5 border border-slate-100 overflow-hidden group-hover:scale-110 transition">
+            ${m.awayTeam?.logoUrl ? `<img src="${cloudinaryUrl(m.awayTeam.logoUrl, 'w_96,h_96')}" class="h-full w-full object-contain"/>` : ''}
+          </div>
+          <span class="truncate text-xs font-bold text-slate-900">${m.awayTeam?.name ?? "TBD"}</span>
+        </div>
+      </div>
+    `;
+    return card;
+  }
+
+  async function load() {
+    try {
+      const [tournaments, results, upcoming] = await Promise.all([
+        api.listTournaments(),
+        api.listGlobalMatches({ status: 'FINISHED', limit: 5 }),
+        api.listGlobalMatches({ status: 'SCHEDULED', limit: 8 })
+      ]);
+
+      const active = tournaments.filter(t => t.status === 'IN_PROGRESS' || t.status === 'REGISTRATION');
+      
+      tGrid.replaceChildren(...(active.length > 0 ? active.map(renderTournament) : [renderEmpty("No hay torneos activos en este momento.")]));
+      rList.replaceChildren(...(results.length > 0 ? results.map(renderResult) : [renderEmpty("Pronto aparecerán los resultados de la jornada.")]));
+      uList.replaceChildren(...(upcoming.length > 0 ? upcoming.map(renderUpcoming) : [renderEmpty("No hay partidos programados.")]));
+
+    } catch (err) {
+      console.error("Error cargando dashboard:", err);
+    }
+  }
+
+  load();
+</script>
